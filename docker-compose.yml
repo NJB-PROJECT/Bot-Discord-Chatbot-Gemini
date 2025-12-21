@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  gemini-bot:
+    build: .
+    container_name: discord_gemini_bot
+    restart: unless-stopped
+    volumes:
+      # Mount the database file/folder to persist memory
+      - ./data:/app/data
+    environment:
+      - DISCORD_TOKEN=${DISCORD_TOKEN}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - DATA_DIR=/app/data
