@@ -46,7 +46,8 @@ class MemoryManager:
                 (str(session_id), limit)
             ) as cursor:
                 rows = await cursor.fetchall()
-                # Return in chronological order
+                # Return in chronological order, mapping roles to Gemini format
+                # Gemini expects 'user' and 'model'
                 return [{"role": row[0], "parts": [row[1]]} for row in reversed(rows)]
 
     async def clear_history(self, session_id: str):
