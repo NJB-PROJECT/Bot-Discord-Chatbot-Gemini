@@ -4,6 +4,11 @@ FROM python:3.11-slim
 # Set the working directory in the container
 WORKDIR /app
 
+# Install system dependencies (needed for Pillow/images sometimes)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy the requirements file into the container
 COPY requirements.txt .
 
@@ -13,13 +18,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy the rest of the application code
 COPY src/ ./src/
 
-# Create a volume for the database to persist data
-VOLUME /app/data
+# Ensure the data directory exists (though volume mount handles this usually)
+RUN mkdir -p /app/data
 
-# Define environment variable for DB location (optional, if we want to move it)
-# But our code assumes bot_memory.db in the current directory.
-# We should probably adjust the code to use /app/data/bot_memory.db or mount . to /app
-# For simplicity, we'll let the user mount the current directory or a volume.
+# Define environment variable for DB location
+ENV DATA_DIR=/app/data
 
 # Run bot.py when the container launches
 CMD ["python", "src/bot.py"]
