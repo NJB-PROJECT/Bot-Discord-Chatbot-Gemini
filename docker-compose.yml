@@ -3,10 +3,11 @@ version: '3.8'
 services:
   gemini-bot:
     build: .
-    container_name: discord_gemini_bot
+    container_name: premium_gemini_bot
     restart: unless-stopped
     volumes:
-      # Mount the database file/folder to persist memory
+      # Mount the 'data' directory on the host to '/app/data' in the container
+      # This ensures database persistence.
       - ./data:/app/data
     environment:
       - DISCORD_TOKEN=${DISCORD_TOKEN}
