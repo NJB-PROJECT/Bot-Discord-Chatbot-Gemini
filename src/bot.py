@@ -4,6 +4,7 @@ from discord.ext import commands
 import os
 import io
 import aiohttp
+import urllib.parse
 from dotenv import load_dotenv
 from PIL import Image
 
@@ -102,24 +103,44 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
     await bot.memory.add_message(session_id, "model", response_text)
 
     # 6. Send Response to Discord (using Embeds for "Rich" feel)
+    # Using a soft Gold/Blurple mix or just Blurple for premium feel.
+    # We'll use a specific premium color (Gold: 0xF1C40F or Blurple: 0x5865F2)
+    premium_color = discord.Color.from_rgb(88, 101, 242) # Discord Blurple
+
     chunks = split_text(response_text, limit=4000) # Embed description limit is 4096
 
     for i, chunk in enumerate(chunks):
         embed = discord.Embed(
             description=chunk,
-            color=discord.Color.blue()
+            color=premium_color
         )
         if i == 0:
-            embed.set_author(name=f"{bot.ai.get_current_model_name()} says:", icon_url=bot.user.avatar.url if bot.user.avatar else None)
+            model_display = "Gemini Pro (Premium)" if "pro" in bot.ai.get_current_model_name() else "Gemini Flash (Lite)"
+            embed.set_author(name=f"{model_display}", icon_url=bot.user.avatar.url if bot.user.avatar else None)
+            embed.title = "✨ AI Response"
 
         # Add footer only to the last chunk
         if i == len(chunks) - 1:
-            embed.set_footer(text=f"Requested by {interaction.user.display_name} • /reset to clear memory")
+            embed.set_footer(text=f"Requested by {interaction.user.display_name} • /reset to clear • /model to switch")
+            embed.timestamp = interaction.created_at
 
-        if i == 0:
-            await interaction.followup.send(embed=embed)
-        else:
-            await interaction.followup.send(embed=embed)
+        await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="imagine", description="Generate an image from text (Premium Feature)")
+@app_commands.describe(prompt="The description of the image you want to generate")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    # Using Pollinations.ai (Free, High Quality) as a fallback for rich image generation
+    # since standard Gemini API keys don't always support Imagen and this guarantees "Premium" output for free.
+    safe_prompt = urllib.parse.quote(prompt)
+    image_url = f"https://image.pollinations.ai/prompt/{safe_prompt}"
+
+    embed = discord.Embed(title="🎨 Generated Image", description=f"**Prompt:** {prompt}", color=discord.Color.purple())
+    embed.set_image(url=image_url)
+    embed.set_footer(text=f"Requested by {interaction.user.display_name}")
+
+    await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="reset", description="Clear conversation memory for this channel")
 async def reset(interaction: discord.Interaction):
