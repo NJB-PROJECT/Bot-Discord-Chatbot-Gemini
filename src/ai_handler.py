@@ -5,14 +5,28 @@ from typing import List, Dict, Any, Optional
 class AIHandler:
     def __init__(self, api_key: str):
         genai.configure(api_key=api_key)
-        # Using the new 1.5 models which are the current "flagship" corresponding to user's "2.5" request
-        # Flash is fast/cheap (Lite equivalent), Pro is powerful.
+
+        # System instruction for the "Premium" persona
+        self.system_instruction = (
+            "You are a sophisticated, helpful, and premium AI assistant on Discord named 'Gemini Bot'. "
+            "Your responses should be polite, well-structured, and helpful. "
+            "Use Markdown formatting (bold, italics, code blocks) to make your messages look rich and easy to read. "
+            "When asked about yourself, present yourself as a high-end AI service. "
+            "If the user speaks Indonesian, reply in fluent, natural Indonesian."
+        )
+
+        # Using the new 1.5 models
         self.models = {
             "flash": "gemini-1.5-flash",
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # Initialize model with system instruction
+        self.model = genai.GenerativeModel(
+            self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
@@ -25,7 +39,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize the model with the new type and same system instruction
+            self.model = genai.GenerativeModel(
+                self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
