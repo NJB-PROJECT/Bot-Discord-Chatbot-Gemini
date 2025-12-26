@@ -5,19 +5,34 @@ from typing import List, Dict, Any, Optional
 class AIHandler:
     def __init__(self, api_key: str):
         genai.configure(api_key=api_key)
-        # Using the new 1.5 models which are the current "flagship" corresponding to user's "2.5" request
-        # Flash is fast/cheap (Lite equivalent), Pro is powerful.
+
+        # System instruction for the "Premium" feel
+        self.system_instruction = (
+            "You are a sophisticated, premium AI assistant. "
+            "Your name is 'Jules' (or whatever the user names the bot). "
+            "You are helpful, polite, and intelligent. "
+            "You must answer in the language the user speaks (mainly Indonesian or English). "
+            "Use Markdown formatting (bold, italic, code blocks, bullet points) to make your responses look rich and organized. "
+            "If the user asks for code, provide it in code blocks with language syntax highlighting. "
+            "You have access to conversation history, so maintain context."
+        )
+
         self.models = {
             "flash": "gemini-1.5-flash",
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # Initialize with system instruction
+        self.model = genai.GenerativeModel(
+            self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
             candidate_count=1,
-            max_output_tokens=2048,
+            max_output_tokens=4000, # Increased for richer content
             temperature=0.7,
         )
 
@@ -25,7 +40,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize model with new name but keep system instruction
+            self.model = genai.GenerativeModel(
+                self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
@@ -43,7 +62,6 @@ class AIHandler:
 
         try:
             # Send the new message
-            # If message_content contains image data, Gemini SDK handles list of [text, image]
             response = await chat.send_message_async(
                 message_content,
                 generation_config=self.generation_config
