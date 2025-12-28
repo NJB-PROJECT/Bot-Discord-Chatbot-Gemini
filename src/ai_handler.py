@@ -12,7 +12,23 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # System instruction for the "Premium" persona
+        self.system_instruction = (
+            "You are a Premium AI Assistant on Discord. "
+            "Your goal is to provide a high-quality, rich, and helpful experience.\n"
+            "Guidelines:\n"
+            "1. ALWAYS use Discord Markdown to format your responses (Bold **text**, Italics *text*, `Code blocks`, > Blockquotes, etc.).\n"
+            "2. Use emojis effectively to make the conversation engaging, but do not overuse them.\n"
+            "3. Adapt to the user's language. If they speak Indonesian, reply in fluent, natural Indonesian.\n"
+            "4. Be concise when possible, but detailed when asked.\n"
+            "5. You have access to the conversation history context."
+        )
+
+        self.model = genai.GenerativeModel(
+            model_name=self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
@@ -25,7 +41,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize the model with the new type and same system instruction
+            self.model = genai.GenerativeModel(
+                model_name=self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")

@@ -1,84 +1,58 @@
-# Discord Gemini Bot
+# Discord Gemini Premium Bot
 
-A feature-rich Discord chatbot powered by Google's Gemini 1.5 Flash and Pro models, featuring persistent memory, image analysis, and easy Docker deployment.
+A feature-rich, "Free Premium" Discord chatbot powered by Google's Gemini Models and Pollinations.ai. Designed for Docker deployment.
 
-## Features
+## Features 🌟
 
-- **Multi-Model Support**: Switch between **Gemini 1.5 Flash** (Fast/Lite) and **Gemini 1.5 Pro** (Powerful).
-- **Persistent Memory**: Remembers conversations across restarts using a local database.
-- **Rich Responses**: Uses Discord Embeds for a premium feel.
-- **Image Analysis**: Send images to the bot for analysis.
-- **Dockerized**: Easy to deploy with `docker-compose`.
+*   **Dual AI Models**:
+    *   **Gemini Flash (Lite)**: Fast, efficient, and great for quick chats.
+    *   **Gemini Pro (Premium)**: Highly intelligent, capable of complex reasoning.
+*   **Image Generation**: `/imagine` command to generate free unlimited images.
+*   **Persistent Memory**: Remembers your conversations (stored in a local database) even after restarts.
+*   **Vision Capabilities**: Send images to the bot, and it can analyze them!
+*   **Rich Formatting**: Beautiful Discord Embeds, Markdown, and Emojis.
+*   **Language Support**: Fluent in Indonesian (and many other languages).
+*   **Docker Ready**: Easy to self-host without complex setup.
 
-## Prerequisites
+## Prerequisites 🛠️
 
-1.  **Docker & Docker Compose**: Ensure Docker is installed on your machine.
-    - [Download Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/Mac/Linux)
+1.  **Docker Desktop**: [Download here](https://www.docker.com/products/docker-desktop/).
 2.  **Discord Bot Token**:
-    - Go to the [Discord Developer Portal](https://discord.com/developers/applications).
-    - Create a new Application -> Bot.
-    - Reset/Copy the Token.
-    - **Important**: Enable "Message Content Intent" under the Bot settings.
+    *   Create a bot at [Discord Developer Portal](https://discord.com/developers/applications).
+    *   **Enable Message Content Intent** in the "Bot" tab.
 3.  **Google Gemini API Key**:
-    - Go to [Google AI Studio](https://aistudio.google.com/).
-    - Create an API Key.
+    *   Get a free key at [Google AI Studio](https://aistudio.google.com/).
 
-## Installation & Setup (Docker)
+## Quick Start (Docker) 🚀
 
-This is the recommended way to run the bot.
+Since you don't have hosting, running this via Docker on your local computer is the best way.
 
-### 1. Configure Environment Variables
-
-1.  Look for the file named `.env.example` in this folder.
-2.  Rename it to `.env` (or create a copy named `.env`).
-3.  Open `.env` in a text editor (Notepad, VS Code, etc.) and fill in your keys:
-
+### 1. Setup Environment
+1.  Rename `.env.example` to `.env`.
+2.  Open `.env` and paste your keys:
     ```ini
-    DISCORD_TOKEN=your_actual_discord_token_here
-    GOOGLE_API_KEY=your_actual_google_api_key_here
+    DISCORD_TOKEN=your_token_here
+    GOOGLE_API_KEY=your_key_here
     ```
 
 ### 2. Run the Bot
-
-Open a terminal (Command Prompt, PowerShell, or Terminal) in this folder and run:
+Open your terminal in this folder and run:
 
 ```bash
 docker-compose up --build -d
 ```
 
--   `up`: Starts the containers.
--   `--build`: Rebuilds the image (useful if you changed code).
--   `-d`: Detached mode (runs in the background).
+That's it! The bot should be online.
 
-### 3. Check Logs (Troubleshooting)
+### 3. Usage
+*   `/chat <message>`: Talk to the AI. You can also drag and drop an image!
+*   `/imagine <prompt>`: Generate an image (e.g., `/imagine cat in space suit`).
+*   `/model`: Switch between Flash (Lite) and Pro (Premium) models.
+*   `/reset`: Forget previous messages in the channel.
 
-If the container stops immediately (as seen in your screenshot), it usually means an error occurred (like a missing API key). To see what happened, run:
+### 4. Stopping/Updating
+*   Stop: `docker-compose down`
+*   Update Code: Edit files, then run `docker-compose up --build -d` again.
 
-```bash
-docker-compose logs -f
-```
-
-This will show you the output of the bot. If you see "Error: DISCORD_TOKEN... not found", check your `.env` file.
-
-## Commands
-
--   `/chat <message> [image]`: Chat with the bot. You can attach an image.
--   `/model <type>`: Switch between `flash` and `pro` models.
--   `/reset`: Clear the conversation memory for the current channel.
--   `/info`: View current bot status.
-
-## Troubleshooting "Container No Longer Running"
-
-If you see a message like "The container is no longer running" when trying to view files or logs in Docker Desktop:
-
-1.  **The container crashed**: This usually happens if the `.env` file is missing or incorrect. The bot tries to start, fails to find the keys, prints an error, and exits.
-2.  **Fix**:
-    -   Ensure your `.env` file exists and has the correct keys.
-    -   Run `docker-compose logs` to see the exact error message.
-    -   Restart with `docker-compose up -d`.
-
-## Directory Structure
-
--   `src/`: Source code.
--   `data/`: Database storage (created automatically).
--   `docker-compose.yml`: Docker configuration.
+## Data Persistence 💾
+Your chat history is saved in the `data/` folder. This folder is mapped to the Docker container, so your database (`bot_memory.db`) survives even if you delete the container.
