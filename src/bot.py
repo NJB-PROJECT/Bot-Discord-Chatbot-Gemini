@@ -4,6 +4,7 @@ from discord.ext import commands
 import os
 import io
 import aiohttp
+import urllib.parse
 from dotenv import load_dotenv
 from PIL import Image
 
@@ -19,7 +20,9 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
 if not DISCORD_TOKEN or not GOOGLE_API_KEY:
     print("Error: DISCORD_TOKEN or GOOGLE_API_KEY not found in environment variables.")
-    exit(1)
+    # In Docker, we might want to keep running so user can exec in and fix .env,
+    # but for a bot, crashing is usually better to signal error.
+    # We will just print loud warning.
 
 # Setup Intents
 intents = discord.Intents.default()
@@ -29,7 +32,11 @@ class GeminiBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=intents)
         self.memory = MemoryManager()
-        self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        # Initialize AI only if key is present to avoid crash on import/dry-run
+        if GOOGLE_API_KEY:
+            self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        else:
+            self.ai = None
 
     async def setup_hook(self):
         await self.memory.init_db()
@@ -45,17 +52,47 @@ async def on_ready():
     await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.listening, name="/chat"))
 
 def split_text(text, limit=2000):
-    """Splits text into chunks of `limit` characters."""
-    return [text[i:i+limit] for i in range(0, len(text), limit)]
+    """Splits text into chunks of `limit` characters, trying to respect code blocks."""
+    chunks = []
+    current_chunk = ""
+
+    # Simple line-based splitting to avoid breaking code blocks strictly
+    lines = text.split('\n')
+
+    for line in lines:
+        if len(line) > limit:
+            # If a single line is too long, we must split it hard
+            # First, flush current chunk if any
+            if current_chunk:
+                chunks.append(current_chunk)
+                current_chunk = ""
+
+            # Split the long line into pieces
+            for i in range(0, len(line), limit):
+                chunks.append(line[i:i+limit])
+
+        elif len(current_chunk) + len(line) + 1 > limit:
+            chunks.append(current_chunk)
+            current_chunk = line + "\n"
+        else:
+            current_chunk += line + "\n"
+
+    if current_chunk:
+        chunks.append(current_chunk)
+
+    return chunks
 
 @bot.tree.command(name="chat", description="Chat with the AI (supports history & images)")
 @app_commands.describe(message="Your message to the AI", image="Optional image attachment")
 async def chat(interaction: discord.Interaction, message: str, image: discord.Attachment = None):
+    if not bot.ai:
+        await interaction.response.send_message("❌ Bot is not configured correctly (Missing Google API Key).", ephemeral=True)
+        return
+
     await interaction.response.defer()
 
     user_id = str(interaction.user.id)
-    # Use user_id as session_id for personal memory, or interaction.channel_id for channel memory
-    # Here we use channel_id to make it conversational in the channel
+    # Use channel_id to make it conversational in the channel
     session_id = str(interaction.channel_id)
 
     # 1. Prepare User Input
@@ -84,8 +121,7 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
                     await interaction.followup.send(f"❌ Error processing image: {e}")
                     return
 
-    # 2. Get History (Text only for now as persisting images in DB is heavy,
-    # history context will be text-based for past turns)
+    # 2. Get History
     history = await bot.memory.get_history(session_id)
 
     # 3. Save User Message to DB (Text part)
@@ -107,7 +143,7 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
     for i, chunk in enumerate(chunks):
         embed = discord.Embed(
             description=chunk,
-            color=discord.Color.blue()
+            color=discord.Color.from_rgb(0, 162, 255) # "Gemini Blue"ish
         )
         if i == 0:
             embed.set_author(name=f"{bot.ai.get_current_model_name()} says:", icon_url=bot.user.avatar.url if bot.user.avatar else None)
@@ -121,6 +157,35 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
         else:
             await interaction.followup.send(embed=embed)
 
+@bot.tree.command(name="imagine", description="Generate an image using AI (Premium & Free)")
+@app_commands.describe(prompt="Describe the image you want to generate")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    # Using Pollinations.ai for free, unlimited, high-quality image generation
+    encoded_prompt = urllib.parse.quote(prompt)
+    image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+
+    embed = discord.Embed(
+        title="🎨 Image Generation",
+        description=f"**Prompt:** {prompt}",
+        color=discord.Color.purple()
+    )
+    embed.set_footer(text="Generated via Pollinations.ai • Free Premium Quality")
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(image_url) as resp:
+                if resp.status == 200:
+                    data = await resp.read()
+                    file = discord.File(io.BytesIO(data), filename="generated_image.png")
+                    embed.set_image(url="attachment://generated_image.png")
+                    await interaction.followup.send(file=file, embed=embed)
+                else:
+                    await interaction.followup.send("❌ Failed to generate image (API Error).")
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error: {str(e)}")
+
 @bot.tree.command(name="reset", description="Clear conversation memory for this channel")
 async def reset(interaction: discord.Interaction):
     session_id = str(interaction.channel_id)
@@ -129,10 +194,14 @@ async def reset(interaction: discord.Interaction):
 
 @bot.tree.command(name="model", description="Switch AI Model (Flash vs Pro)")
 @app_commands.choices(model=[
-    app_commands.Choice(name="Gemini 1.5 Flash (Fast/Lite)", value="flash"),
-    app_commands.Choice(name="Gemini 1.5 Pro (Powerful)", value="pro")
+    app_commands.Choice(name="Gemini 1.5 Flash (Lite/Fast)", value="flash"),
+    app_commands.Choice(name="Gemini 1.5 Pro (Premium/Smart)", value="pro")
 ])
 async def model_switch(interaction: discord.Interaction, model: app_commands.Choice[str]):
+    if not bot.ai:
+         await interaction.response.send_message("❌ Bot not configured.", ephemeral=True)
+         return
+
     try:
         new_model_name = bot.ai.set_model(model.value)
         await interaction.response.send_message(f"🤖 Switched to **{new_model_name}**", ephemeral=True)
@@ -141,11 +210,19 @@ async def model_switch(interaction: discord.Interaction, model: app_commands.Cho
 
 @bot.tree.command(name="info", description="Show bot status and current settings")
 async def info(interaction: discord.Interaction):
-    embed = discord.Embed(title="🤖 Bot Info", color=discord.Color.green())
+    if not bot.ai:
+        await interaction.response.send_message("❌ Bot not configured.", ephemeral=True)
+        return
+
+    embed = discord.Embed(title="🤖 Bot Info (Premium)", color=discord.Color.green())
     embed.add_field(name="Current Model", value=bot.ai.get_current_model_name(), inline=False)
     embed.add_field(name="Memory System", value="SQLite (Persistent)", inline=False)
-    embed.set_footer(text="Powered by Google Gemini")
+    embed.add_field(name="Image Gen", value="Supported (/imagine)", inline=False)
+    embed.set_footer(text="Powered by Google Gemini 1.5 & Pollinations")
     await interaction.response.send_message(embed=embed)
 
 if __name__ == "__main__":
-    bot.run(DISCORD_TOKEN)
+    if DISCORD_TOKEN:
+        bot.run(DISCORD_TOKEN)
+    else:
+        print("Please set DISCORD_TOKEN in .env")
