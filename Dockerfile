@@ -4,6 +4,9 @@ FROM python:3.11-slim
 # Set the working directory in the container
 WORKDIR /app
 
+# Install system dependencies (if any needed for Pillow/etc, though slim usually has basic libs)
+# RUN apt-get update && apt-get install -y --no-install-recommends ...
+
 # Copy the requirements file into the container
 COPY requirements.txt .
 
@@ -12,14 +15,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the rest of the application code
 COPY src/ ./src/
+# Copy environment example for reference (optional)
+COPY .env.example .
 
 # Create a volume for the database to persist data
 VOLUME /app/data
 
-# Define environment variable for DB location (optional, if we want to move it)
-# But our code assumes bot_memory.db in the current directory.
-# We should probably adjust the code to use /app/data/bot_memory.db or mount . to /app
-# For simplicity, we'll let the user mount the current directory or a volume.
+# Set PYTHONPATH so python can find the modules in src/
+ENV PYTHONPATH="${PYTHONPATH}:/app/src"
 
 # Run bot.py when the container launches
 CMD ["python", "src/bot.py"]

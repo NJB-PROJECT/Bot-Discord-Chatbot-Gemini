@@ -6,9 +6,10 @@ services:
     container_name: discord_gemini_bot
     restart: unless-stopped
     volumes:
-      # Mount the database file/folder to persist memory
+      # Mount the local data directory to the container's data directory for persistence
       - ./data:/app/data
     environment:
+      # Pass environment variables to the container
       - DISCORD_TOKEN=${DISCORD_TOKEN}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY}
       - DATA_DIR=/app/data

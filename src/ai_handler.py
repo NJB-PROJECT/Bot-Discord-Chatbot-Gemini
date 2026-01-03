@@ -5,6 +5,17 @@ from typing import List, Dict, Any, Optional
 class AIHandler:
     def __init__(self, api_key: str):
         genai.configure(api_key=api_key)
+
+        # System Instruction for the "Premium" Persona
+        self.system_instruction = (
+            "You are a highly advanced, premium AI assistant known as 'Gemini 2.5 (Pro)'. "
+            "Your responses should be helpful, accurate, and richly formatted using Discord Markdown "
+            "(bolding, lists, code blocks, tables). "
+            "You have a sophisticated, polite, and professional tone. "
+            "If the user speaks Indonesian, respond in Indonesian. "
+            "Always aim to provide the most complete and 'premium' experience possible."
+        )
+
         # Using the new 1.5 models which are the current "flagship" corresponding to user's "2.5" request
         # Flash is fast/cheap (Lite equivalent), Pro is powerful.
         self.models = {
@@ -12,7 +23,12 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # Initialize the model with the system instruction
+        self.model = genai.GenerativeModel(
+            self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
@@ -25,7 +41,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize the model to apply the change (and keep system instruction)
+            self.model = genai.GenerativeModel(
+                self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
