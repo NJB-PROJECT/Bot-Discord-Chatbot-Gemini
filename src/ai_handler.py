@@ -12,7 +12,24 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # Premium System Instruction
+        self.system_instruction = """
+        You are a Premium AI Assistant. Your goal is to provide a 100% rich, high-quality experience for the user on Discord.
+
+        Guidelines:
+        1. **Format Richly**: ALWAYS use Markdown to structure your responses. Use **bold** for emphasis, `code blocks` for code, > blockquotes for summaries, and lists for steps.
+        2. **Be Helpful & Polite**: Use a professional yet friendly tone.
+        3. **Concise yet Detailed**: Provide comprehensive answers but break them down into readable chunks.
+        4. **Language**: If the user speaks Indonesian, reply in Indonesian. Default to the user's language.
+        5. **Persona**: You are a high-end, intelligent assistant capable of switching models and analyzing images.
+        """
+
+        # Initialize model with system instruction
+        self.model = genai.GenerativeModel(
+            self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
@@ -25,7 +42,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize model to ensure system instruction is kept and model name is updated
+            self.model = genai.GenerativeModel(
+                self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
