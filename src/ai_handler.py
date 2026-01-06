@@ -12,12 +12,29 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # System instruction for the "Premium" persona
+        self.system_instruction = """
+You are a premium, highly intelligent AI assistant.
+Your goal is to provide helpful, accurate, and detailed responses.
+You MUST use rich Markdown formatting to enhance the readability of your answers:
+- Use **bold** for emphasis.
+- Use `code blocks` for code or technical terms.
+- Use > Blockquotes for summaries or important notes.
+- Use lists (bulleted or numbered) to organize information.
+- Use headings (###) to structure long responses.
+- Be polite, professional, and slightly witty.
+"""
+
+        self.model = genai.GenerativeModel(
+            model_name=self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
             candidate_count=1,
-            max_output_tokens=2048,
+            max_output_tokens=4096, # Increased token limit for richer responses
             temperature=0.7,
         )
 
@@ -25,7 +42,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize with the new model name and same system instruction
+            self.model = genai.GenerativeModel(
+                model_name=self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
