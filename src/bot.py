@@ -4,6 +4,7 @@ from discord.ext import commands
 import os
 import io
 import aiohttp
+import urllib.parse
 from dotenv import load_dotenv
 from PIL import Image
 
@@ -18,8 +19,7 @@ DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
 if not DISCORD_TOKEN or not GOOGLE_API_KEY:
-    print("Error: DISCORD_TOKEN or GOOGLE_API_KEY not found in environment variables.")
-    exit(1)
+    print("Warning: DISCORD_TOKEN or GOOGLE_API_KEY not found. Bot may fail to start.")
 
 # Setup Intents
 intents = discord.Intents.default()
@@ -29,7 +29,7 @@ class GeminiBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=intents)
         self.memory = MemoryManager()
-        self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        self.ai = AIHandler(api_key=GOOGLE_API_KEY) if GOOGLE_API_KEY else None
 
     async def setup_hook(self):
         await self.memory.init_db()
@@ -45,17 +45,39 @@ async def on_ready():
     await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.listening, name="/chat"))
 
 def split_text(text, limit=2000):
-    """Splits text into chunks of `limit` characters."""
-    return [text[i:i+limit] for i in range(0, len(text), limit)]
+    """Splits text into chunks of `limit` characters, trying to split on newlines."""
+    if len(text) <= limit:
+        return [text]
+
+    chunks = []
+    while text:
+        if len(text) <= limit:
+            chunks.append(text)
+            break
+
+        # Try to find the last newline within the limit
+        split_index = text.rfind('\n', 0, limit)
+
+        if split_index == -1:
+            # If no newline, force split at limit
+            split_index = limit
+
+        chunks.append(text[:split_index])
+        text = text[split_index:].lstrip() # Remove leading newline/whitespace from next chunk
+
+    return chunks
 
 @bot.tree.command(name="chat", description="Chat with the AI (supports history & images)")
 @app_commands.describe(message="Your message to the AI", image="Optional image attachment")
 async def chat(interaction: discord.Interaction, message: str, image: discord.Attachment = None):
+    if not bot.ai:
+        await interaction.response.send_message("❌ AI not initialized. Check API Key.", ephemeral=True)
+        return
+
     await interaction.response.defer()
 
     user_id = str(interaction.user.id)
-    # Use user_id as session_id for personal memory, or interaction.channel_id for channel memory
-    # Here we use channel_id to make it conversational in the channel
+    # Use interaction.channel_id for channel memory
     session_id = str(interaction.channel_id)
 
     # 1. Prepare User Input
@@ -84,8 +106,7 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
                     await interaction.followup.send(f"❌ Error processing image: {e}")
                     return
 
-    # 2. Get History (Text only for now as persisting images in DB is heavy,
-    # history context will be text-based for past turns)
+    # 2. Get History (Text only for now as persisting images in DB is heavy)
     history = await bot.memory.get_history(session_id)
 
     # 3. Save User Message to DB (Text part)
@@ -107,7 +128,7 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
     for i, chunk in enumerate(chunks):
         embed = discord.Embed(
             description=chunk,
-            color=discord.Color.blue()
+            color=discord.Color.from_rgb(114, 137, 218) # Discord Blurpleish
         )
         if i == 0:
             embed.set_author(name=f"{bot.ai.get_current_model_name()} says:", icon_url=bot.user.avatar.url if bot.user.avatar else None)
@@ -116,10 +137,21 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
         if i == len(chunks) - 1:
             embed.set_footer(text=f"Requested by {interaction.user.display_name} • /reset to clear memory")
 
-        if i == 0:
-            await interaction.followup.send(embed=embed)
-        else:
-            await interaction.followup.send(embed=embed)
+        await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="imagine", description="Generate an image from a prompt (Premium Feature)")
+@app_commands.describe(prompt="Describe the image you want to generate")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    encoded_prompt = urllib.parse.quote(prompt)
+    image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+
+    embed = discord.Embed(title="🎨 Generating Image...", description=f"Prompt: **{prompt}**", color=discord.Color.purple())
+    embed.set_image(url=image_url)
+    embed.set_footer(text="Powered by Pollinations.ai (Premium Free Generation)")
+
+    await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="reset", description="Clear conversation memory for this channel")
 async def reset(interaction: discord.Interaction):
@@ -133,6 +165,10 @@ async def reset(interaction: discord.Interaction):
     app_commands.Choice(name="Gemini 1.5 Pro (Powerful)", value="pro")
 ])
 async def model_switch(interaction: discord.Interaction, model: app_commands.Choice[str]):
+    if not bot.ai:
+         await interaction.response.send_message("❌ AI not initialized.", ephemeral=True)
+         return
+
     try:
         new_model_name = bot.ai.set_model(model.value)
         await interaction.response.send_message(f"🤖 Switched to **{new_model_name}**", ephemeral=True)
@@ -141,11 +177,19 @@ async def model_switch(interaction: discord.Interaction, model: app_commands.Cho
 
 @bot.tree.command(name="info", description="Show bot status and current settings")
 async def info(interaction: discord.Interaction):
+    if not bot.ai:
+        await interaction.response.send_message("❌ AI not initialized.", ephemeral=True)
+        return
+
     embed = discord.Embed(title="🤖 Bot Info", color=discord.Color.green())
     embed.add_field(name="Current Model", value=bot.ai.get_current_model_name(), inline=False)
     embed.add_field(name="Memory System", value="SQLite (Persistent)", inline=False)
+    embed.add_field(name="Image Gen", value="Enabled (Pollinations.ai)", inline=False)
     embed.set_footer(text="Powered by Google Gemini")
     await interaction.response.send_message(embed=embed)
 
 if __name__ == "__main__":
-    bot.run(DISCORD_TOKEN)
+    if DISCORD_TOKEN:
+        bot.run(DISCORD_TOKEN)
+    else:
+        print("Please set DISCORD_TOKEN in .env or environment variables.")
