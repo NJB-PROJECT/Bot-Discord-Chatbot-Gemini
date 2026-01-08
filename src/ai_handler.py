@@ -12,7 +12,19 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # System instruction for Premium Persona & Language
+        self.system_instruction = (
+            "You are a Premium AI Assistant. You are highly intelligent, helpful, and sophisticated. "
+            "Your responses should be rich in detail, using Markdown formatting (bold, headers, lists) where appropriate to enhance readability. "
+            "You MUST speak Indonesian (Bahasa Indonesia) by default, unless the user explicitly speaks to you in another language. "
+            "If asked about your version, you are running on the latest Gemini 1.5 architecture (Flash/Pro)."
+        )
+
+        self.model = genai.GenerativeModel(
+            self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
@@ -25,7 +37,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize model with the new model name and same system instruction
+            self.model = genai.GenerativeModel(
+                self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
@@ -50,4 +66,4 @@ class AIHandler:
             )
             return response.text
         except Exception as e:
-            return f"Error interacting with AI: {str(e)}"
+            return f"Maaf, terjadi kesalahan saat memproses permintaan AI: {str(e)}"
