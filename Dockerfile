@@ -1,25 +1,32 @@
-# Use an official Python runtime as a parent image
-FROM python:3.11-slim
+# Dockerfile
+FROM python:3.9-slim
 
-# Set the working directory in the container
+# Set working directory
 WORKDIR /app
 
-# Copy the requirements file into the container
-COPY requirements.txt .
+# Install system dependencies (if any needed for Pillow/sqlite)
+# build-essential can be heavy, but sometimes needed.
+# For now, slim python usually has enough for pure python wheels.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install any needed packages specified in requirements.txt
+# Copy requirements first to leverage Docker cache
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the application code
-COPY src/ ./src/
+# Copy the rest of the application
+COPY src/ src/
+COPY .env.example .env.example
+# Copy README just in case
+COPY README.md .
 
-# Create a volume for the database to persist data
-VOLUME /app/data
+# Create a directory for data persistence
+RUN mkdir -p /app/data
 
-# Define environment variable for DB location (optional, if we want to move it)
-# But our code assumes bot_memory.db in the current directory.
-# We should probably adjust the code to use /app/data/bot_memory.db or mount . to /app
-# For simplicity, we'll let the user mount the current directory or a volume.
+# Environment variable for the data directory
+ENV DATA_DIR=/app/data
+ENV PYTHONPATH=/app/src
 
-# Run bot.py when the container launches
+# Command to run the bot
 CMD ["python", "src/bot.py"]
