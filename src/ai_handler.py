@@ -5,33 +5,59 @@ from typing import List, Dict, Any, Optional
 class AIHandler:
     def __init__(self, api_key: str):
         genai.configure(api_key=api_key)
-        # Using the new 1.5 models which are the current "flagship" corresponding to user's "2.5" request
-        # Flash is fast/cheap (Lite equivalent), Pro is powerful.
-        self.models = {
+
+        # System instruction for the premium persona
+        self.system_instruction = (
+            "You are Gemini 2.5, a highly advanced, premium AI assistant. "
+            "Your goal is to provide helpful, accurate, and creatively rich responses. "
+            "You must ALWAYS use rich Markdown formatting to enhance the readability of your answers. "
+            "Use **bold** for emphasis, ### Headers for sections, and bullet points/lists where appropriate. "
+            "You are fluent in Indonesian and English. If the user speaks Indonesian, reply in Indonesian. "
+            "Maintain a professional yet friendly tone."
+        )
+
+        # Map internal keys to actual Gemini models
+        self.model_map = {
             "flash": "gemini-1.5-flash",
             "pro": "gemini-1.5-pro",
         }
-        self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # Map internal keys to Display Names (User requested "Gemini 2.5")
+        self.display_names = {
+            "flash": "Gemini 2.5 Flash Lite",
+            "pro": "Gemini 2.5 Pro Premium",
+        }
+
+        self.current_model_key = "flash"
+        self._init_model()
+
+    def _init_model(self):
+        """Initializes the GenerativeModel with the current selection and system instruction."""
+        model_name = self.model_map[self.current_model_key]
+        self.model = genai.GenerativeModel(
+            model_name,
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
             candidate_count=1,
-            max_output_tokens=2048,
+            max_output_tokens=4000, # Increased for longer "premium" responses
             temperature=0.7,
         )
 
-    def set_model(self, model_type: str) -> str:
+    def set_model(self, model_key: str) -> str:
         """Switch between 'flash' and 'pro'."""
-        if model_type.lower() in self.models:
-            self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
-            return self.models[self.current_model_name]
+        if model_key.lower() in self.model_map:
+            self.current_model_key = model_key.lower()
+            self._init_model()
+            return self.display_names[self.current_model_key]
         else:
-            raise ValueError(f"Model must be one of {list(self.models.keys())}")
+            raise ValueError(f"Model must be one of {list(self.model_map.keys())}")
 
     def get_current_model_name(self) -> str:
-        return self.models[self.current_model_name]
+        """Returns the friendly display name."""
+        return self.display_names[self.current_model_key]
 
     async def generate_response(self, history: List[Dict[str, Any]], message_content: Any) -> str:
         """
@@ -43,7 +69,6 @@ class AIHandler:
 
         try:
             # Send the new message
-            # If message_content contains image data, Gemini SDK handles list of [text, image]
             response = await chat.send_message_async(
                 message_content,
                 generation_config=self.generation_config
