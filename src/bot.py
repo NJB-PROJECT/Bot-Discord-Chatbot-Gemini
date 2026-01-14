@@ -6,6 +6,7 @@ import io
 import aiohttp
 from dotenv import load_dotenv
 from PIL import Image
+import urllib.parse
 
 # Local imports
 from memory import MemoryManager
@@ -18,8 +19,8 @@ DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
 if not DISCORD_TOKEN or not GOOGLE_API_KEY:
-    print("Error: DISCORD_TOKEN or GOOGLE_API_KEY not found in environment variables.")
-    exit(1)
+    print("WARNING: DISCORD_TOKEN or GOOGLE_API_KEY not found. Bot may fail to start or respond.")
+    # We continue so Docker doesn't crash immediately, allowing debugging.
 
 # Setup Intents
 intents = discord.Intents.default()
@@ -29,7 +30,10 @@ class GeminiBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=intents)
         self.memory = MemoryManager()
-        self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        if GOOGLE_API_KEY:
+            self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        else:
+            self.ai = None
 
     async def setup_hook(self):
         await self.memory.init_db()
@@ -48,30 +52,33 @@ def split_text(text, limit=2000):
     """Splits text into chunks of `limit` characters."""
     return [text[i:i+limit] for i in range(0, len(text), limit)]
 
-@bot.tree.command(name="chat", description="Chat with the AI (supports history & images)")
-@app_commands.describe(message="Your message to the AI", image="Optional image attachment")
+@bot.tree.command(name="chat", description="Ngobrol dengan AI Gemini 2.5 (Support Gambar)")
+@app_commands.describe(message="Pesan kamu untuk AI", image="Lampirkan gambar (opsional)")
 async def chat(interaction: discord.Interaction, message: str, image: discord.Attachment = None):
+    if not bot.ai:
+         await interaction.response.send_message("❌ API Key Google belum diset!", ephemeral=True)
+         return
+
     await interaction.response.defer()
 
     user_id = str(interaction.user.id)
-    # Use user_id as session_id for personal memory, or interaction.channel_id for channel memory
-    # Here we use channel_id to make it conversational in the channel
+    # Use channel_id to make it conversational in the channel
     session_id = str(interaction.channel_id)
 
     # 1. Prepare User Input
     user_content = [message]
-    log_content = message # For simple text logging to DB
+    log_content = message
 
     if image:
         if not image.content_type.startswith('image/'):
-            await interaction.followup.send("❌ Supported attachments: Images only.")
+            await interaction.followup.send("❌ Hanya file gambar yang didukung.")
             return
 
         # Download image
         async with aiohttp.ClientSession() as session:
             async with session.get(image.url) as resp:
                 if resp.status != 200:
-                    await interaction.followup.send("❌ Failed to download attachment.")
+                    await interaction.followup.send("❌ Gagal mengunduh gambar.")
                     return
                 image_data = await resp.read()
 
@@ -81,14 +88,13 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
                     user_content.append(pil_image)
                     log_content += " [Image Attached]"
                 except Exception as e:
-                    await interaction.followup.send(f"❌ Error processing image: {e}")
+                    await interaction.followup.send(f"❌ Error memproses gambar: {e}")
                     return
 
-    # 2. Get History (Text only for now as persisting images in DB is heavy,
-    # history context will be text-based for past turns)
+    # 2. Get History
     history = await bot.memory.get_history(session_id)
 
-    # 3. Save User Message to DB (Text part)
+    # 3. Save User Message to DB
     await bot.memory.add_message(session_id, "user", log_content)
 
     # 4. Generate Response
@@ -101,51 +107,66 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
     # 5. Save AI Response to DB
     await bot.memory.add_message(session_id, "model", response_text)
 
-    # 6. Send Response to Discord (using Embeds for "Rich" feel)
-    chunks = split_text(response_text, limit=4000) # Embed description limit is 4096
+    # 6. Send Response to Discord
+    chunks = split_text(response_text, limit=4000)
 
     for i, chunk in enumerate(chunks):
+        # Determine color based on model
+        color = discord.Color.gold() if "Pro" in bot.ai.get_current_model_name() else discord.Color.blue()
+
         embed = discord.Embed(
             description=chunk,
-            color=discord.Color.blue()
+            color=color
         )
         if i == 0:
-            embed.set_author(name=f"{bot.ai.get_current_model_name()} says:", icon_url=bot.user.avatar.url if bot.user.avatar else None)
+            embed.set_author(name=f"{bot.ai.get_current_model_name()}", icon_url=bot.user.avatar.url if bot.user.avatar else None)
 
-        # Add footer only to the last chunk
         if i == len(chunks) - 1:
-            embed.set_footer(text=f"Requested by {interaction.user.display_name} • /reset to clear memory")
+            embed.set_footer(text=f"Request oleh {interaction.user.display_name} • /reset untuk hapus memori")
 
-        if i == 0:
-            await interaction.followup.send(embed=embed)
-        else:
-            await interaction.followup.send(embed=embed)
+        await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="reset", description="Clear conversation memory for this channel")
+@bot.tree.command(name="imagine", description="Buat gambar AI (Gratis & Premium)")
+@app_commands.describe(prompt="Deskripsi gambar yang ingin dibuat")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    # Use Pollinations.ai (Free, High Quality)
+    encoded_prompt = urllib.parse.quote(prompt)
+    image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+
+    embed = discord.Embed(title="🎨 Image Generation", description=f"**Prompt:** {prompt}", color=discord.Color.purple())
+    embed.set_image(url=image_url)
+    embed.set_footer(text="Powered by Pollinations.ai")
+
+    await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="reset", description="Hapus ingatan percakapan di channel ini")
 async def reset(interaction: discord.Interaction):
     session_id = str(interaction.channel_id)
     await bot.memory.clear_history(session_id)
-    await interaction.response.send_message(f"🧹 Memory cleared for this channel!", ephemeral=True)
+    await interaction.response.send_message(f"🧹 Ingatan percakapan di channel ini telah dihapus!", ephemeral=True)
 
-@bot.tree.command(name="model", description="Switch AI Model (Flash vs Pro)")
+@bot.tree.command(name="model", description="Ganti Model AI (Lite vs Premium)")
 @app_commands.choices(model=[
-    app_commands.Choice(name="Gemini 1.5 Flash (Fast/Lite)", value="flash"),
-    app_commands.Choice(name="Gemini 1.5 Pro (Powerful)", value="pro")
+    app_commands.Choice(name="Gemini 2.5 Flash (Cepat/Lite)", value="flash"),
+    app_commands.Choice(name="Gemini 2.5 Pro (Pintar/Premium)", value="pro")
 ])
 async def model_switch(interaction: discord.Interaction, model: app_commands.Choice[str]):
+    if not bot.ai:
+         await interaction.response.send_message("❌ API Key Google belum diset!", ephemeral=True)
+         return
+
     try:
-        new_model_name = bot.ai.set_model(model.value)
-        await interaction.response.send_message(f"🤖 Switched to **{new_model_name}**", ephemeral=True)
+        bot.ai.set_model(model.value)
+        # Get friendly name
+        friendly_name = bot.ai.get_current_model_name()
+        await interaction.response.send_message(f"🤖 Model diganti ke **{friendly_name}**", ephemeral=True)
     except Exception as e:
         await interaction.response.send_message(f"❌ Error: {e}", ephemeral=True)
 
-@bot.tree.command(name="info", description="Show bot status and current settings")
-async def info(interaction: discord.Interaction):
-    embed = discord.Embed(title="🤖 Bot Info", color=discord.Color.green())
-    embed.add_field(name="Current Model", value=bot.ai.get_current_model_name(), inline=False)
-    embed.add_field(name="Memory System", value="SQLite (Persistent)", inline=False)
-    embed.set_footer(text="Powered by Google Gemini")
-    await interaction.response.send_message(embed=embed)
-
 if __name__ == "__main__":
-    bot.run(DISCORD_TOKEN)
+    if DISCORD_TOKEN:
+        bot.run(DISCORD_TOKEN)
+    else:
+        print("Please set DISCORD_TOKEN in .env file.")
