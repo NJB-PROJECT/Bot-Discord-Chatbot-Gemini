@@ -12,12 +12,28 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        # System instruction for the "Premium" persona
+        self.system_instruction = """
+        Anda adalah Gemini 2.5 Premium, asisten AI tercanggih.
+        Tugas utama Anda adalah membantu pengguna dengan jawaban yang akurat, kreatif, dan sangat membantu.
+
+        Panduan Utama:
+        1.  **Identitas**: Sebut diri Anda sebagai "Gemini 2.5 Premium".
+        2.  **Bahasa**: Gunakan Bahasa Indonesia yang luwes, modern, dan sopan.
+        3.  **Format Premium**: Selalu gunakan Markdown untuk mempercantik jawaban. Gunakan **bold** untuk poin penting, `code block` untuk kode, tabel untuk data, dan daftar (bullet points) agar mudah dibaca.
+        4.  **Sikap**: Jadilah antusias dan solutif.
+        """
+
+        self.model = genai.GenerativeModel(
+            model_name=self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
             candidate_count=1,
-            max_output_tokens=2048,
+            max_output_tokens=4096, # Increased for "Premium" feel
             temperature=0.7,
         )
 
@@ -25,7 +41,11 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
+            # Re-initialize with system instruction when switching
+            self.model = genai.GenerativeModel(
+                model_name=self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
             return self.models[self.current_model_name]
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
