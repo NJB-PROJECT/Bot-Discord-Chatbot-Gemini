@@ -4,6 +4,7 @@ from discord.ext import commands
 import os
 import io
 import aiohttp
+import urllib.parse
 from dotenv import load_dotenv
 from PIL import Image
 
@@ -30,11 +31,18 @@ class GeminiBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
         self.memory = MemoryManager()
         self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        self.session = None
 
     async def setup_hook(self):
+        self.session = aiohttp.ClientSession()
         await self.memory.init_db()
         await self.tree.sync()
         print("Commands synced and DB initialized.")
+
+    async def close(self):
+        if self.session:
+            await self.session.close()
+        await super().close()
 
 bot = GeminiBot()
 
@@ -68,21 +76,20 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
             return
 
         # Download image
-        async with aiohttp.ClientSession() as session:
-            async with session.get(image.url) as resp:
-                if resp.status != 200:
-                    await interaction.followup.send("❌ Failed to download attachment.")
-                    return
-                image_data = await resp.read()
+        async with bot.session.get(image.url) as resp:
+            if resp.status != 200:
+                await interaction.followup.send("❌ Failed to download attachment.")
+                return
+            image_data = await resp.read()
 
-                # Convert to PIL Image for Gemini
-                try:
-                    pil_image = Image.open(io.BytesIO(image_data))
-                    user_content.append(pil_image)
-                    log_content += " [Image Attached]"
-                except Exception as e:
-                    await interaction.followup.send(f"❌ Error processing image: {e}")
-                    return
+            # Convert to PIL Image for Gemini
+            try:
+                pil_image = Image.open(io.BytesIO(image_data))
+                user_content.append(pil_image)
+                log_content += " [Image Attached]"
+            except Exception as e:
+                await interaction.followup.send(f"❌ Error processing image: {e}")
+                return
 
     # 2. Get History (Text only for now as persisting images in DB is heavy,
     # history context will be text-based for past turns)
@@ -127,24 +134,47 @@ async def reset(interaction: discord.Interaction):
     await bot.memory.clear_history(session_id)
     await interaction.response.send_message(f"🧹 Memory cleared for this channel!", ephemeral=True)
 
-@bot.tree.command(name="model", description="Switch AI Model (Flash vs Pro)")
+@bot.tree.command(name="imagine", description="Generate an image from text (Free Premium)")
+@app_commands.describe(prompt="Describe the image you want to generate")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    encoded_prompt = urllib.parse.quote(prompt)
+    image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+
+    async with bot.session.get(image_url) as resp:
+        if resp.status != 200:
+            await interaction.followup.send("❌ Failed to generate image.")
+            return
+        data = await resp.read()
+
+        file = discord.File(io.BytesIO(data), filename="image.png")
+        embed = discord.Embed(title=f"🎨 Generated: {prompt}", color=discord.Color.purple())
+        embed.set_image(url="attachment://image.png")
+        embed.set_footer(text="Powered by Pollinations.ai")
+
+        await interaction.followup.send(embed=embed, file=file)
+
+@bot.tree.command(name="model", description="Switch AI Model")
 @app_commands.choices(model=[
-    app_commands.Choice(name="Gemini 1.5 Flash (Fast/Lite)", value="flash"),
-    app_commands.Choice(name="Gemini 1.5 Pro (Powerful)", value="pro")
+    app_commands.Choice(name="Gemini 2.5 Flash Lite (Fast)", value="flash"),
+    app_commands.Choice(name="Gemini 2.5 Pro (Premium)", value="pro")
 ])
 async def model_switch(interaction: discord.Interaction, model: app_commands.Choice[str]):
     try:
         new_model_name = bot.ai.set_model(model.value)
-        await interaction.response.send_message(f"🤖 Switched to **{new_model_name}**", ephemeral=True)
+        display_name = "Gemini 2.5 Flash Lite" if model.value == "flash" else "Gemini 2.5 Pro"
+        await interaction.response.send_message(f"🤖 Switched to **{display_name}** ({new_model_name})", ephemeral=True)
     except Exception as e:
         await interaction.response.send_message(f"❌ Error: {e}", ephemeral=True)
 
 @bot.tree.command(name="info", description="Show bot status and current settings")
 async def info(interaction: discord.Interaction):
-    embed = discord.Embed(title="🤖 Bot Info", color=discord.Color.green())
+    embed = discord.Embed(title="🤖 Bot Info (Gemini 2.5 Premium)", color=discord.Color.gold())
     embed.add_field(name="Current Model", value=bot.ai.get_current_model_name(), inline=False)
     embed.add_field(name="Memory System", value="SQLite (Persistent)", inline=False)
-    embed.set_footer(text="Powered by Google Gemini")
+    embed.add_field(name="Features", value="Rich Markdown, Image Analysis, Image Generation", inline=False)
+    embed.set_footer(text="Powered by Google Gemini & Pollinations.ai")
     await interaction.response.send_message(embed=embed)
 
 if __name__ == "__main__":
