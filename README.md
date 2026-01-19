@@ -1,14 +1,15 @@
-# Discord Gemini Bot
+# Discord Gemini Bot (Gemini 2.5 Premium)
 
-A feature-rich Discord chatbot powered by Google's Gemini 1.5 Flash and Pro models, featuring persistent memory, image analysis, and easy Docker deployment.
+A feature-rich, premium Discord chatbot powered by **Gemini 2.5 Flash Lite** and **Gemini 2.5 Pro** (via Google Gemini API), featuring persistent memory, image generation, and easy Docker deployment. 100% Free to use with free tier APIs.
 
 ## Features
 
-- **Multi-Model Support**: Switch between **Gemini 1.5 Flash** (Fast/Lite) and **Gemini 1.5 Pro** (Powerful).
+- **Multi-Model Support**: Switch between **Gemini 2.5 Flash Lite** (Fast) and **Gemini 2.5 Pro** (Powerful).
 - **Persistent Memory**: Remembers conversations across restarts using a local database.
-- **Rich Responses**: Uses Discord Embeds for a premium feel.
+- **Image Generation**: Generate AI images using `/imagine` (powered by Pollinations.ai).
+- **Rich Responses**: Uses Discord Embeds and Markdown for a premium look.
 - **Image Analysis**: Send images to the bot for analysis.
-- **Dockerized**: Easy to deploy with `docker-compose`.
+- **Dockerized**: Ready to deploy on any server (or self-hosted) with Docker.
 
 ## Prerequisites
 
@@ -52,7 +53,7 @@ docker-compose up --build -d
 
 ### 3. Check Logs (Troubleshooting)
 
-If the container stops immediately (as seen in your screenshot), it usually means an error occurred (like a missing API key). To see what happened, run:
+If the container stops immediately, it usually means an error occurred (like a missing API key). To see what happened, run:
 
 ```bash
 docker-compose logs -f
@@ -63,15 +64,16 @@ This will show you the output of the bot. If you see "Error: DISCORD_TOKEN... no
 ## Commands
 
 -   `/chat <message> [image]`: Chat with the bot. You can attach an image.
--   `/model <type>`: Switch between `flash` and `pro` models.
+-   `/imagine <prompt>`: Generate an image from text.
+-   `/model <type>`: Switch between `flash` (Lite) and `pro` models.
 -   `/reset`: Clear the conversation memory for the current channel.
 -   `/info`: View current bot status.
 
-## Troubleshooting "Container No Longer Running"
+## Troubleshooting
 
-If you see a message like "The container is no longer running" when trying to view files or logs in Docker Desktop:
+If you see a message like "The container is no longer running":
 
-1.  **The container crashed**: This usually happens if the `.env` file is missing or incorrect. The bot tries to start, fails to find the keys, prints an error, and exits.
+1.  **The container crashed**: This usually happens if the `.env` file is missing or incorrect.
 2.  **Fix**:
     -   Ensure your `.env` file exists and has the correct keys.
     -   Run `docker-compose logs` to see the exact error message.
