@@ -1,84 +1,72 @@
-# Discord Gemini Bot
+# 🤖 Gemini 2.5 Discord Chatbot (Premium & Free)
 
-A feature-rich Discord chatbot powered by Google's Gemini 1.5 Flash and Pro models, featuring persistent memory, image analysis, and easy Docker deployment.
+Bot Discord canggih berbasis Google Gemini yang "dikemas" sebagai versi 2.5 dengan fitur Premium namun 100% Gratis. Mendukung percakapan natural, ingatan jangka panjang (memori), analisis gambar, dan generasi gambar.
 
-## Features
+## ✨ Fitur Utama
 
-- **Multi-Model Support**: Switch between **Gemini 1.5 Flash** (Fast/Lite) and **Gemini 1.5 Pro** (Powerful).
-- **Persistent Memory**: Remembers conversations across restarts using a local database.
-- **Rich Responses**: Uses Discord Embeds for a premium feel.
-- **Image Analysis**: Send images to the bot for analysis.
-- **Dockerized**: Easy to deploy with `docker-compose`.
+- **🧠 Multi-Model AI:**
+  - **Gemini 2.5 Flash Lite:** Cepat, responsif, dan hemat sumber daya.
+  - **Gemini 2.5 Premium Pro:** Lebih pintar, kreatif, dan mendalam.
+- **🖼️ Image Generation:** Perintah `/imagine` untuk membuat gambar AI gratis berkualitas tinggi.
+- **👀 Vision Capabilities:** Kirim gambar ke chat, dan AI bisa melihat serta menganalisanya.
+- **💾 Long-term Memory:** Bot mengingat percakapan sebelumnya (disimpan di database SQLite lokal).
+- **🐳 Docker Ready:** Siap deploy dimanapun dengan Docker (tanpa hosting berbayar, bisa di laptop sendiri).
+- **🇮🇩 Bahasa Indonesia:** Dikonfigurasi khusus untuk merespons dalam Bahasa Indonesia yang luwes dan kaya.
 
-## Prerequisites
+## 🛠️ Persiapan (Prerequisites)
 
-1.  **Docker & Docker Compose**: Ensure Docker is installed on your machine.
-    - [Download Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/Mac/Linux)
-2.  **Discord Bot Token**:
-    - Go to the [Discord Developer Portal](https://discord.com/developers/applications).
-    - Create a new Application -> Bot.
-    - Reset/Copy the Token.
-    - **Important**: Enable "Message Content Intent" under the Bot settings.
-3.  **Google Gemini API Key**:
-    - Go to [Google AI Studio](https://aistudio.google.com/).
-    - Create an API Key.
+Sebelum menjalankan bot, Anda memerlukan dua hal (gratis):
 
-## Installation & Setup (Docker)
+1.  **Discord Bot Token:**
+    - Buka [Discord Developer Portal](https://discord.com/developers/applications).
+    - Buat aplikasi baru -> Bot -> Reset Token.
+    - Pastikan mengaktifkan **Message Content Intent** di bagian settings Bot.
+2.  **Google Gemini API Key:**
+    - Buka [Google AI Studio](https://aistudio.google.com/app/apikey).
+    - Buat API Key baru (Gratis).
 
-This is the recommended way to run the bot.
+## 🚀 Cara Menjalankan dengan Docker (Paling Mudah)
 
-### 1. Configure Environment Variables
+Anda tidak perlu menginstal Python jika menggunakan Docker.
 
-1.  Look for the file named `.env.example` in this folder.
-2.  Rename it to `.env` (or create a copy named `.env`).
-3.  Open `.env` in a text editor (Notepad, VS Code, etc.) and fill in your keys:
-
-    ```ini
-    DISCORD_TOKEN=your_actual_discord_token_here
-    GOOGLE_API_KEY=your_actual_google_api_key_here
+1.  **Clone atau Download kode ini.**
+2.  **Buat file `.env`**:
+    Salin `.env.example` menjadi `.env` dan isi token Anda:
+    ```bash
+    cp .env.example .env
+    # Edit file .env dan isi DISCORD_TOKEN serta GOOGLE_API_KEY
+    ```
+    Isi file `.env`:
+    ```env
+    DISCORD_TOKEN=token_discord_anda_disini
+    GOOGLE_API_KEY=api_key_google_anda_disini
+    ```
+3.  **Jalankan Bot**:
+    Buka terminal di folder project, lalu ketik:
+    ```bash
+    docker-compose up -d --build
     ```
 
-### 2. Run the Bot
+Bot akan berjalan di background.
 
-Open a terminal (Command Prompt, PowerShell, or Terminal) in this folder and run:
+### Perintah Docker Lainnya
+- **Melihat Log:** `docker-compose logs -f`
+- **Mematikan Bot:** `docker-compose down`
 
-```bash
-docker-compose up --build -d
-```
+## 🎮 Perintah Bot (Slash Commands)
 
--   `up`: Starts the containers.
--   `--build`: Rebuilds the image (useful if you changed code).
--   `-d`: Detached mode (runs in the background).
+- `/chat [pesan] [gambar]`: Ngobrol dengan AI. Bisa lampirkan gambar untuk dianalisa.
+- `/imagine [prompt]`: Membuat gambar dari teks.
+- `/model`: Ganti model antara Flash Lite (Cepat) atau Premium Pro (Pintar).
+- `/reset`: Menghapus ingatan bot di channel tersebut.
+- `/info`: Melihat status bot.
 
-### 3. Check Logs (Troubleshooting)
+## 📂 Struktur File
 
-If the container stops immediately (as seen in your screenshot), it usually means an error occurred (like a missing API key). To see what happened, run:
+- `src/bot.py`: Kode utama bot Discord.
+- `src/ai_handler.py`: Logika interaksi dengan Google Gemini.
+- `src/memory.py`: Sistem database SQLite.
+- `data/`: Folder dimana database disimpan (dimount oleh Docker).
 
-```bash
-docker-compose logs -f
-```
-
-This will show you the output of the bot. If you see "Error: DISCORD_TOKEN... not found", check your `.env` file.
-
-## Commands
-
--   `/chat <message> [image]`: Chat with the bot. You can attach an image.
--   `/model <type>`: Switch between `flash` and `pro` models.
--   `/reset`: Clear the conversation memory for the current channel.
--   `/info`: View current bot status.
-
-## Troubleshooting "Container No Longer Running"
-
-If you see a message like "The container is no longer running" when trying to view files or logs in Docker Desktop:
-
-1.  **The container crashed**: This usually happens if the `.env` file is missing or incorrect. The bot tries to start, fails to find the keys, prints an error, and exits.
-2.  **Fix**:
-    -   Ensure your `.env` file exists and has the correct keys.
-    -   Run `docker-compose logs` to see the exact error message.
-    -   Restart with `docker-compose up -d`.
-
-## Directory Structure
-
--   `src/`: Source code.
--   `data/`: Database storage (created automatically).
--   `docker-compose.yml`: Docker configuration.
+---
+*Dibuat dengan ❤️ untuk komunitas Discord Indonesia.*
