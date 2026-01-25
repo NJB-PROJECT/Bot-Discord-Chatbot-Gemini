@@ -30,11 +30,18 @@ class GeminiBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
         self.memory = MemoryManager()
         self.ai = AIHandler(api_key=GOOGLE_API_KEY)
+        self.session = None
 
     async def setup_hook(self):
+        self.session = aiohttp.ClientSession()
         await self.memory.init_db()
         await self.tree.sync()
         print("Commands synced and DB initialized.")
+
+    async def close(self):
+        if self.session:
+            await self.session.close()
+        await super().close()
 
 bot = GeminiBot()
 
@@ -45,8 +52,48 @@ async def on_ready():
     await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.listening, name="/chat"))
 
 def split_text(text, limit=2000):
-    """Splits text into chunks of `limit` characters."""
-    return [text[i:i+limit] for i in range(0, len(text), limit)]
+    """Splits text into chunks of `limit` characters, respecting newlines."""
+    chunks = []
+    while len(text) > limit:
+        split_index = text.rfind('\n', 0, limit)
+        if split_index == -1:
+            split_index = limit
+
+        chunks.append(text[:split_index])
+
+        if split_index < len(text) and text[split_index] == '\n':
+            text = text[split_index + 1:]
+        else:
+            text = text[split_index:]
+
+    if text:
+        chunks.append(text)
+    return chunks
+
+@bot.tree.command(name="imagine", description="Generate an image from text")
+@app_commands.describe(prompt="Description of the image")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    # Use Pollinations.ai for free image generation
+    # Replace spaces with %20 is handled by browser usually, but safe to just insert prompt
+    url = f"https://image.pollinations.ai/prompt/{prompt}"
+
+    try:
+        async with bot.session.get(url) as resp:
+            if resp.status != 200:
+                await interaction.followup.send("❌ Failed to generate image (API error).")
+                return
+            data = await resp.read()
+
+        file = discord.File(io.BytesIO(data), filename="image.png")
+        embed = discord.Embed(title="🎨 Image Generated", description=f"Prompt: {prompt}", color=discord.Color.purple())
+        embed.set_image(url="attachment://image.png")
+        embed.set_footer(text="Powered by Pollinations.ai • Gemini 2.5 Premium")
+
+        await interaction.followup.send(embed=embed, file=file)
+    except Exception as e:
+         await interaction.followup.send(f"❌ Error generating image: {e}")
 
 @bot.tree.command(name="chat", description="Chat with the AI (supports history & images)")
 @app_commands.describe(message="Your message to the AI", image="Optional image attachment")
@@ -68,21 +115,20 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
             return
 
         # Download image
-        async with aiohttp.ClientSession() as session:
-            async with session.get(image.url) as resp:
-                if resp.status != 200:
-                    await interaction.followup.send("❌ Failed to download attachment.")
-                    return
-                image_data = await resp.read()
+        async with bot.session.get(image.url) as resp:
+            if resp.status != 200:
+                await interaction.followup.send("❌ Failed to download attachment.")
+                return
+            image_data = await resp.read()
 
-                # Convert to PIL Image for Gemini
-                try:
-                    pil_image = Image.open(io.BytesIO(image_data))
-                    user_content.append(pil_image)
-                    log_content += " [Image Attached]"
-                except Exception as e:
-                    await interaction.followup.send(f"❌ Error processing image: {e}")
-                    return
+            # Convert to PIL Image for Gemini
+            try:
+                pil_image = Image.open(io.BytesIO(image_data))
+                user_content.append(pil_image)
+                log_content += " [Image Attached]"
+            except Exception as e:
+                await interaction.followup.send(f"❌ Error processing image: {e}")
+                return
 
     # 2. Get History (Text only for now as persisting images in DB is heavy,
     # history context will be text-based for past turns)
@@ -129,8 +175,8 @@ async def reset(interaction: discord.Interaction):
 
 @bot.tree.command(name="model", description="Switch AI Model (Flash vs Pro)")
 @app_commands.choices(model=[
-    app_commands.Choice(name="Gemini 1.5 Flash (Fast/Lite)", value="flash"),
-    app_commands.Choice(name="Gemini 1.5 Pro (Powerful)", value="pro")
+    app_commands.Choice(name="Gemini 2.5 Flash Lite (Fast)", value="flash"),
+    app_commands.Choice(name="Gemini 2.5 Pro (Powerful)", value="pro")
 ])
 async def model_switch(interaction: discord.Interaction, model: app_commands.Choice[str]):
     try:

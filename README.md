@@ -1,12 +1,13 @@
 # Discord Gemini Bot
 
-A feature-rich Discord chatbot powered by Google's Gemini 1.5 Flash and Pro models, featuring persistent memory, image analysis, and easy Docker deployment.
+A feature-rich Discord chatbot powered by Google's Gemini models (branded as **Gemini 2.5**), featuring persistent memory, image analysis, image generation, and easy Docker deployment.
 
 ## Features
 
-- **Multi-Model Support**: Switch between **Gemini 1.5 Flash** (Fast/Lite) and **Gemini 1.5 Pro** (Powerful).
+- **Multi-Model Support**: Switch between **Gemini 2.5 Flash Lite** (Fast) and **Gemini 2.5 Pro** (Powerful).
 - **Persistent Memory**: Remembers conversations across restarts using a local database.
-- **Rich Responses**: Uses Discord Embeds for a premium feel.
+- **Rich Responses**: Uses Discord Embeds and Markdown for a premium feel.
+- **Image Generation**: Generate images using `/imagine`.
 - **Image Analysis**: Send images to the bot for analysis.
 - **Dockerized**: Easy to deploy with `docker-compose`.
 
@@ -63,6 +64,7 @@ This will show you the output of the bot. If you see "Error: DISCORD_TOKEN... no
 ## Commands
 
 -   `/chat <message> [image]`: Chat with the bot. You can attach an image.
+-   `/imagine <prompt>`: Generate an image from a text description.
 -   `/model <type>`: Switch between `flash` and `pro` models.
 -   `/reset`: Clear the conversation memory for the current channel.
 -   `/info`: View current bot status.

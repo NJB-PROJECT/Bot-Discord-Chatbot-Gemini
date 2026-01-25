@@ -12,7 +12,13 @@ class AIHandler:
             "pro": "gemini-1.5-pro",
         }
         self.current_model_name = "flash"
-        self.model = genai.GenerativeModel(self.models[self.current_model_name])
+
+        self.system_instruction = "You are a premium AI assistant named Gemini 2.5. Speak in Indonesian. Be helpful, rich in formatting (Markdown), and professional."
+
+        self.model = genai.GenerativeModel(
+            self.models[self.current_model_name],
+            system_instruction=self.system_instruction
+        )
 
         # Generation config
         self.generation_config = genai.types.GenerationConfig(
@@ -25,12 +31,19 @@ class AIHandler:
         """Switch between 'flash' and 'pro'."""
         if model_type.lower() in self.models:
             self.current_model_name = model_type.lower()
-            self.model = genai.GenerativeModel(self.models[self.current_model_name])
-            return self.models[self.current_model_name]
+            self.model = genai.GenerativeModel(
+                self.models[self.current_model_name],
+                system_instruction=self.system_instruction
+            )
+            return self.get_current_model_name()
         else:
             raise ValueError(f"Model must be one of {list(self.models.keys())}")
 
     def get_current_model_name(self) -> str:
+        if self.current_model_name == "flash":
+            return "Gemini 2.5 Flash Lite"
+        elif self.current_model_name == "pro":
+            return "Gemini 2.5 Pro"
         return self.models[self.current_model_name]
 
     async def generate_response(self, history: List[Dict[str, Any]], message_content: Any) -> str:
