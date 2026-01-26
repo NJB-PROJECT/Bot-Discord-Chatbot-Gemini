@@ -110,7 +110,7 @@ async def chat(interaction: discord.Interaction, message: str, image: discord.At
             color=discord.Color.blue()
         )
         if i == 0:
-            embed.set_author(name=f"{bot.ai.get_current_model_name()} says:", icon_url=bot.user.avatar.url if bot.user.avatar else None)
+            embed.set_author(name=f"{bot.ai.get_current_model_name()}", icon_url=bot.user.avatar.url if bot.user.avatar else None)
 
         # Add footer only to the last chunk
         if i == len(chunks) - 1:
@@ -129,8 +129,8 @@ async def reset(interaction: discord.Interaction):
 
 @bot.tree.command(name="model", description="Switch AI Model (Flash vs Pro)")
 @app_commands.choices(model=[
-    app_commands.Choice(name="Gemini 1.5 Flash (Fast/Lite)", value="flash"),
-    app_commands.Choice(name="Gemini 1.5 Pro (Powerful)", value="pro")
+    app_commands.Choice(name="Gemini 2.5 Flash (Fast/Lite)", value="flash"),
+    app_commands.Choice(name="Gemini 2.5 Pro (Powerful)", value="pro")
 ])
 async def model_switch(interaction: discord.Interaction, model: app_commands.Choice[str]):
     try:
@@ -139,11 +139,42 @@ async def model_switch(interaction: discord.Interaction, model: app_commands.Cho
     except Exception as e:
         await interaction.response.send_message(f"❌ Error: {e}", ephemeral=True)
 
+@bot.tree.command(name="imagine", description="Generate an image from text (Free & Unlimited)")
+@app_commands.describe(prompt="The description of the image to generate")
+async def imagine(interaction: discord.Interaction, prompt: str):
+    await interaction.response.defer()
+
+    # Pollinations.ai URL (Free API)
+    # Basic URL encoding manually for simple cases, but requests/aiohttp handles params usually better.
+    # However, pollinations uses path-based params: /prompt/the%20prompt
+    import urllib.parse
+    encoded_prompt = urllib.parse.quote(prompt)
+    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as resp:
+                if resp.status != 200:
+                    await interaction.followup.send("❌ Failed to generate image from server.")
+                    return
+                data = await resp.read()
+
+                # Send as file
+                file = discord.File(io.BytesIO(data), filename="generated.png")
+                embed = discord.Embed(title=f"🎨 Generated: {prompt}", color=discord.Color.purple())
+                embed.set_image(url="attachment://generated.png")
+                embed.set_footer(text="Powered by Pollinations.ai (Free)")
+
+                await interaction.followup.send(embed=embed, file=file)
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error generating image: {e}")
+
 @bot.tree.command(name="info", description="Show bot status and current settings")
 async def info(interaction: discord.Interaction):
     embed = discord.Embed(title="🤖 Bot Info", color=discord.Color.green())
     embed.add_field(name="Current Model", value=bot.ai.get_current_model_name(), inline=False)
     embed.add_field(name="Memory System", value="SQLite (Persistent)", inline=False)
+    embed.add_field(name="Image Gen", value="Pollinations.ai (Free)", inline=False)
     embed.set_footer(text="Powered by Google Gemini")
     await interaction.response.send_message(embed=embed)
 
