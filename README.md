@@ -1,84 +1,63 @@
-# Discord Gemini Bot
+# 🤖 Gemini 2.5 Premium Discord Bot
 
-A feature-rich Discord chatbot powered by Google's Gemini 1.5 Flash and Pro models, featuring persistent memory, image analysis, and easy Docker deployment.
+Bot Discord canggih berbasis Google Gemini 1.5 (dibranding sebagai 2.5 Premium) dengan fitur memori, generate gambar, dan format pesan yang rich. Bot ini didesain untuk berjalan di Docker secara gratis.
 
-## Features
+## ✨ Fitur Utama
+*   **Gemini 2.5 Flash & Pro**: Ganti model sesuka hati (Lite untuk cepat, Pro untuk pintar).
+*   **Memori Percakapan**: Bot mengingat konteks pembicaraan dalam channel.
+*   **Image Generation**: Buat gambar AI menggunakan perintah `/imagine`.
+*   **Input Gambar**: Bisa menganalisa gambar yang kamu kirim.
+*   **Rich Formatting**: Menggunakan Embeds dan Markdown rapi.
+*   **100% Gratis**: Menggunakan Free Tier API dari Google dan Pollinations.ai.
 
-- **Multi-Model Support**: Switch between **Gemini 1.5 Flash** (Fast/Lite) and **Gemini 1.5 Pro** (Powerful).
-- **Persistent Memory**: Remembers conversations across restarts using a local database.
-- **Rich Responses**: Uses Discord Embeds for a premium feel.
-- **Image Analysis**: Send images to the bot for analysis.
-- **Dockerized**: Easy to deploy with `docker-compose`.
+## 🛠️ Persiapan
 
-## Prerequisites
+Sebelum menjalankan, pastikan kamu memiliki:
+1.  **Discord Bot Token**: Buat di [Discord Developer Portal](https://discord.com/developers/applications).
+2.  **Google Gemini API Key**: Ambil gratis di [Google AI Studio](https://aistudio.google.com/app/apikey).
 
-1.  **Docker & Docker Compose**: Ensure Docker is installed on your machine.
-    - [Download Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/Mac/Linux)
-2.  **Discord Bot Token**:
-    - Go to the [Discord Developer Portal](https://discord.com/developers/applications).
-    - Create a new Application -> Bot.
-    - Reset/Copy the Token.
-    - **Important**: Enable "Message Content Intent" under the Bot settings.
-3.  **Google Gemini API Key**:
-    - Go to [Google AI Studio](https://aistudio.google.com/).
-    - Create an API Key.
+## 🐳 Cara Deploy dengan Docker (Mudah & Cepat)
 
-## Installation & Setup (Docker)
+Pastikan kamu sudah menginstall **Docker** di komputer atau server kamu.
 
-This is the recommended way to run the bot.
-
-### 1. Configure Environment Variables
-
-1.  Look for the file named `.env.example` in this folder.
-2.  Rename it to `.env` (or create a copy named `.env`).
-3.  Open `.env` in a text editor (Notepad, VS Code, etc.) and fill in your keys:
-
-    ```ini
-    DISCORD_TOKEN=your_actual_discord_token_here
-    GOOGLE_API_KEY=your_actual_google_api_key_here
-    ```
-
-### 2. Run the Bot
-
-Open a terminal (Command Prompt, PowerShell, or Terminal) in this folder and run:
-
-```bash
-docker-compose up --build -d
+### 1. Buat File Environment
+Buat file bernama `.env` di folder ini, lalu isi dengan key kamu:
+```ini
+DISCORD_TOKEN=masukkan_token_discord_disini
+GOOGLE_API_KEY=masukkan_api_key_google_disini
+DATA_DIR=/app/data
 ```
 
--   `up`: Starts the containers.
--   `--build`: Rebuilds the image (useful if you changed code).
--   `-d`: Detached mode (runs in the background).
-
-### 3. Check Logs (Troubleshooting)
-
-If the container stops immediately (as seen in your screenshot), it usually means an error occurred (like a missing API key). To see what happened, run:
-
+### 2. Build Image
+Jalankan perintah berikut di terminal:
 ```bash
-docker-compose logs -f
+docker build -t gemini-bot .
 ```
 
-This will show you the output of the bot. If you see "Error: DISCORD_TOKEN... not found", check your `.env` file.
+### 3. Jalankan Bot
+Jalankan perintah ini agar bot menyala (background mode):
+```bash
+docker run -d \
+  --name gemini-bot \
+  --restart unless-stopped \
+  --env-file .env \
+  -v $(pwd)/data:/app/data \
+  gemini-bot
+```
+*Catatan: `-v $(pwd)/data:/app/data` berguna agar memori bot (database) tersimpan di folder `data` di komputer kamu, jadi tidak hilang saat bot direstart.*
 
-## Commands
+## 🎮 Perintah Bot (Slash Commands)
+*   `/chat [pesan] [gambar]`: Ngobrol dengan AI.
+*   `/imagine [prompt]`: Buat gambar dari teks.
+*   `/model`: Ganti model AI (Flash Lite / Pro Premium).
+*   `/reset`: Hapus ingatan bot di channel ini.
+*   `/info`: Cek status bot.
 
--   `/chat <message> [image]`: Chat with the bot. You can attach an image.
--   `/model <type>`: Switch between `flash` and `pro` models.
--   `/reset`: Clear the conversation memory for the current channel.
--   `/info`: View current bot status.
+## 📂 Struktur Project
+*   `src/bot.py`: Main logic bot.
+*   `src/ai_handler.py`: Logika koneksi ke Google Gemini.
+*   `src/memory.py`: Sistem memori database (SQLite).
+*   `Dockerfile`: Konfigurasi Docker.
 
-## Troubleshooting "Container No Longer Running"
-
-If you see a message like "The container is no longer running" when trying to view files or logs in Docker Desktop:
-
-1.  **The container crashed**: This usually happens if the `.env` file is missing or incorrect. The bot tries to start, fails to find the keys, prints an error, and exits.
-2.  **Fix**:
-    -   Ensure your `.env` file exists and has the correct keys.
-    -   Run `docker-compose logs` to see the exact error message.
-    -   Restart with `docker-compose up -d`.
-
-## Directory Structure
-
--   `src/`: Source code.
--   `data/`: Database storage (created automatically).
--   `docker-compose.yml`: Docker configuration.
+---
+Dibuat dengan ❤️ menggunakan Python & Google Gemini.
